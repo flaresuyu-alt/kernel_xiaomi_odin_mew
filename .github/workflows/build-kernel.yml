@@ -192,7 +192,7 @@ jobs:
           grep -qE ' nm_hijacked_lookup$' out/System.map \
             || { echo "ERROR: nm_hijacked_lookup absent from System.map"; exit 1; }
 
-          echo "NoMount v23 (v2.3.0) confirmed built into Image.gz"
+          echo "NoMount v23 (v2.3.1) confirmed built into Image.gz"
 
       - name: Verify ReKernel-X is built in
         run: |
