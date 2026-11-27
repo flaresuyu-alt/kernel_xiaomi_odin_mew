@@ -10,6 +10,9 @@
 * **[SUSFS](https://gitlab.com/simonpunk/susfs4ksu)**：路径、挂载、kstat 等隐藏（v2.4.0）
 * **[ReKernel-X](https://github.com/myflavor/ReKernel-X)**：冻结进程事件上报（v2.0-odin）
 * **[NoMount](https://github.com/maxsteeel/nomount)**：VFS 层路径重定向（v2.3.1 / 协议 v23）
+* **MGLRU**：多代 LRU 内存回收（`CONFIG_LRU_GEN`，默认启用）
+* **Kcompressd**：每节点异步 ZRAM 压缩卸载线程（`/proc/sys/vm/kcompressd`）
+* **LZ4K**：内核态 LZ4K 压缩算法及 ZRAM 后端（`lz4k`）
 * **[ipset](https://ipset.netfilter.org/)**：内核态 IP 集合
 
 ## 刷入
