@@ -229,6 +229,22 @@ jobs:
 
           echo "ReKernel-X core, initcall and 4 vendor hooks confirmed in Image.gz"
 
+      - name: Verify MGLRU, Kcompressd and LZ4K are built in
+        run: |
+          set -e
+          for sym in CONFIG_CRYPTO_LZ4K CONFIG_LZ4K_COMPRESS CONFIG_LZ4K_DECOMPRESS \
+                     CONFIG_LRU_GEN CONFIG_LRU_GEN_ENABLED CONFIG_KCOMPRESSD; do
+            grep -qx "$sym=y" out/.config \
+              || { echo "ERROR: $sym missing from out/.config"; exit 1; }
+          done
+
+          for sym in lz4k_encode lz4k_decode lru_gen_add_mm kcompressd vm_kcompressd; do
+            grep -qE " $sym$" out/System.map \
+              || { echo "ERROR: $sym absent from System.map"; exit 1; }
+          done
+
+          echo "MGLRU, Kcompressd and LZ4K confirmed in Image.gz"
+
       - name: Collect build output
         run: |
           ls -la out/arch/arm64/boot/Image.gz out/System.map
