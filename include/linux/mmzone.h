@@ -163,6 +163,7 @@ static inline bool free_area_empty(struct free_area *area, int migratetype)
 }
 
 struct pglist_data;
+struct kfifo;
 
 /*
  * zone->lock and the zone lru_lock are two of the hottest locks in the kernel.
@@ -1136,6 +1137,13 @@ typedef struct pglist_data {
 	/* Per-node vmstats */
 	struct per_cpu_nodestat __percpu *per_cpu_nodestats;
 	atomic_long_t		vm_stat[NR_VM_NODE_STAT_ITEMS];
+#ifdef CONFIG_KCOMPRESSD
+#define KCOMPRESS_FIFO_SIZE 256
+	wait_queue_head_t kcompressd_wait;
+	struct task_struct *kcompressd;
+	struct kfifo *kcompress_fifo;
+	spinlock_t kcompress_fifo_lock;
+#endif
 } pg_data_t;
 
 #define node_present_pages(nid)	(NODE_DATA(nid)->node_present_pages)

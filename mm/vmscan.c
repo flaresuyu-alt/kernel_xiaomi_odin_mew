@@ -53,6 +53,9 @@
 #include <linux/psi.h>
 #include <linux/pagewalk.h>
 #include <linux/shmem_fs.h>
+#ifdef CONFIG_KCOMPRESSD
+#include <linux/kfifo.h>
+#endif
 #include <linux/ctype.h>
 #include <linux/debugfs.h>
 #include <linux/rculist_nulls.h>
@@ -7453,6 +7456,33 @@ int kswapd_run(int nid)
 		pgdat->kswapd = NULL;
 		return ret;
 	}
+#ifdef CONFIG_KCOMPRESSD
+	pgdat->kcompress_fifo = kmalloc(sizeof(*pgdat->kcompress_fifo), GFP_KERNEL);
+	if (pgdat->kcompress_fifo) {
+		if (kfifo_alloc(pgdat->kcompress_fifo,
+				KCOMPRESS_FIFO_SIZE * sizeof(struct page *),
+				GFP_KERNEL)) {
+			kfree(pgdat->kcompress_fifo);
+			pgdat->kcompress_fifo = NULL;
+			pr_err("Failed to allocate kcompressd fifo on node %d\n", nid);
+		} else {
+			struct task_struct *kc;
+
+			kc = kthread_create_on_node(kcompressd, pgdat, nid,
+						    "kcompressd%d", nid);
+			if (IS_ERR(kc)) {
+				pr_err("Failed to start kcompressd on node %d, ret=%ld\n",
+				       nid, PTR_ERR(kc));
+				kfifo_free(pgdat->kcompress_fifo);
+				kfree(pgdat->kcompress_fifo);
+				pgdat->kcompress_fifo = NULL;
+			} else {
+				smp_store_release(&pgdat->kcompressd, kc);
+				wake_up_process(kc);
+			}
+		}
+	}
+#endif
 	ret = multi_kswapd_run(nid);
 
 	return ret;
@@ -7464,14 +7494,28 @@ int kswapd_run(int nid)
  */
 void kswapd_stop(int nid)
 {
-	struct task_struct *kswapd = NODE_DATA(nid)->kswapd;
+	pg_data_t *pgdat = NODE_DATA(nid);
+	struct task_struct *kswapd = pgdat->kswapd;
+#ifdef CONFIG_KCOMPRESSD
+	struct task_struct *kc;
+#endif
 
 	if (kswapd) {
 		kthread_stop(kswapd);
-		NODE_DATA(nid)->kswapd = NULL;
+		pgdat->kswapd = NULL;
 	}
 
 	multi_kswapd_stop(nid);
+#ifdef CONFIG_KCOMPRESSD
+	kc = xchg(&pgdat->kcompressd, NULL);
+	if (kc)
+		kthread_stop(kc);
+	if (pgdat->kcompress_fifo) {
+		kfifo_free(pgdat->kcompress_fifo);
+		kfree(pgdat->kcompress_fifo);
+		pgdat->kcompress_fifo = NULL;
+	}
+#endif
 }
 
 static int __init kswapd_init(void)

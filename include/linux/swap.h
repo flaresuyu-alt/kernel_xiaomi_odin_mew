@@ -695,5 +695,10 @@ static inline bool mem_cgroup_swap_full(struct page *page)
 }
 #endif
 
+#ifdef CONFIG_KCOMPRESSD
+int kcompressd(void *p);
+extern int vm_kcompressd;
+#endif
+
 #endif /* __KERNEL__*/
 #endif /* _LINUX_SWAP_H */

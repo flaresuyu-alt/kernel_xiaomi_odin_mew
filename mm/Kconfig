@@ -854,6 +854,14 @@ config OOM_TASK_PRIORITY_ADJ_LIMIT
 	  tasks with an oom_score_adj value above a certain threshold
 	  before considering tasks with a lower oom_score_adj value.
 
+config KCOMPRESSD
+	bool "Enable kcompressd async swap compression offload"
+	depends on SWAP
+	default n
+	help
+	  Offload anonymous synchronous swap writeout (such as ZRAM) from
+	  kswapd to a dedicated per-node kcompressd kernel thread.
+
 endmenu
 
 config PROCESS_RECLAIM
