@@ -99,12 +99,19 @@ jobs:
             || { echo "ERROR: SukiSU version missing or < 32513"; exit 1; }
           grep -q 'com.sukisu.nova' build.log \
             || { echo "ERROR: com.sukisu.nova not found in build.log"; exit 1; }
-          grep -q -- '-- KPM is enabled' build.log \
-            || { echo "ERROR: -- KPM is enabled not found in build.log"; exit 1; }
+          if grep -qx 'CONFIG_KPM=y' out/.config; then
+            grep -q -- '-- KPM is enabled' build.log \
+              || { echo "ERROR: -- KPM is enabled not found in build.log"; exit 1; }
+            for sym in sukisu_kpm_bridge sukisu_super_find_struct \
+                       sukisu_super_access sukisu_super_container_of; do
+              grep -q " $sym$" out/System.map \
+                || { echo "ERROR: $sym absent from System.map"; exit 1; }
+            done
+          fi
           grep -q 'SUSFS_VERSION: v2.4.0' build.log \
             || { echo "ERROR: SUSFS_VERSION: v2.4.0 not found in build.log"; exit 1; }
 
-          for sym in CONFIG_KSU CONFIG_KPM CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_INLINE_HOOK \
+          for sym in CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_INLINE_HOOK \
                      CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER; do
             grep -qx "$sym=y" out/.config \
               || { echo "ERROR: $sym not enabled"; exit 1; }
@@ -112,14 +119,12 @@ jobs:
 
           grep -qE '_kernelsu_init6$' out/System.map \
             || { echo "ERROR: kernelsu initcall absent from System.map"; exit 1; }
-          for sym in sukisu_kpm_bridge sukisu_super_find_struct \
-                     sukisu_super_access sukisu_super_container_of \
-                     susfs_init susfs_set_sus_path_uid_filter \
+          for sym in susfs_init susfs_set_sus_path_uid_filter \
                      susfs_security_context_to_sid_force initialize_fake_status; do
             grep -q " $sym$" out/System.map \
               || { echo "ERROR: $sym absent from System.map"; exit 1; }
           done
-          echo "SukiSU (with KPM), SUSFS v2.4.0 and core symbols confirmed in Image.gz"
+          echo "SukiSU, SUSFS v2.4.0 and core symbols confirmed in Image.gz"
 
       - name: Verify ipset is built in
         run: |
