@@ -6,7 +6,7 @@
 
 ## 集成特性（均内建）
 
-* **[SukiSU-Nova](https://github.com/SukiSU-Nova/SukiSU-Nova)**：内核级 Root（`builtin-new`）
+* **[SukiSU](https://git.zako.shirkneko.top:20004/shirkneko/SukiSU)**：内核级 Root（`builtin`，启用 KPM）
 * **[SUSFS](https://gitlab.com/simonpunk/susfs4ksu)**：路径、挂载、kstat 等隐藏（v2.4.0）
 * **[ReKernel-X](https://github.com/myflavor/ReKernel-X)**：冻结进程事件上报（v2.0-odin）
 * **[NoMount](https://github.com/maxsteeel/nomount)**：VFS 层路径重定向（v2.3.1 / 协议 v23）

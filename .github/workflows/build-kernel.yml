@@ -42,33 +42,21 @@ jobs:
           fetch-depth: 1
           submodules: recursive
 
-      - name: Verify SukiSU-Nova sources
+      - name: Verify SukiSU sources
         run: |
+          test -f KernelSU/kernel/Kbuild && echo "KernelSU/kernel/Kbuild present"
           ls -la KernelSU/kernel | head -15
           readlink drivers/kernelsu
           test -f fs/susfs.c && grep -q 'SUSFS_VERSION "v2.4.0"' include/linux/susfs.h && echo "SUSFS 2.4.0 present"
           grep -q 'CMD_SUSFS_SET_SUS_PATH_UID_FILTER' include/linux/susfs_def.h && echo "SUSFS UID filter IOCTL present"
 
-      - name: Patch SukiSU-Nova for 5.4
-        run: |
-          set -e
-          git -C KernelSU apply --verbose ../patches/sukisu-nova-5.4/0001-nova-builtin-new-5.4-fixes.patch
-
-          echo '--- verification ---'
-          grep -q 'VERSION_OFFSET  := 996' KernelSU/kernel/Makefile
-          grep -q 'KSU_PACKAGE_NAME := com.sukisu.nova' KernelSU/kernel/Makefile
-          grep -q '#ifndef CONFIG_KSU_SUSFS' KernelSU/kernel/hook/lsm_hooks_list.c
-          grep -q 'susfs_is_avc_log_spoofing_enabled' KernelSU/kernel/feature/avc_spoof.c
-          grep -q 'susfs_set_sus_path_uid_filter' fs/susfs.c
-          echo "SukiSU-Nova 5.4 patches and SUSFS v2.4.0 verified"
-
       - name: Unshallow SukiSU submodule
         run: |
           set -e
           if [ "$(git -C KernelSU rev-parse --is-shallow-repository)" = "true" ]; then
-            git -C KernelSU fetch --unshallow --tags origin +refs/heads/builtin-new:refs/remotes/origin/builtin-new +refs/heads/main:refs/remotes/origin/main
+            git -C KernelSU fetch --unshallow --tags origin +refs/heads/builtin:refs/remotes/origin/builtin +refs/heads/main:refs/remotes/origin/main
           else
-            git -C KernelSU fetch --tags origin +refs/heads/main:refs/remotes/origin/main
+            git -C KernelSU fetch --tags origin +refs/heads/builtin:refs/remotes/origin/builtin +refs/heads/main:refs/remotes/origin/main
           fi
           main_count="$(git -C KernelSU rev-list --count origin/main)"
           echo "origin/main commit count: $main_count"
@@ -95,43 +83,43 @@ jobs:
 
       - name: Build Image.gz and dtbs
         run: |
-          # SukiSU-Nova version comes from the main commit count; SUSFS 2.4.0 is
-          # built in and enabled via CONFIG_KSU_SUSFS. KPM stays disabled (< 5.10).
-          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 KSU_BUILD_REF=builtin-new -j"$(nproc)" Image.gz dtbs 2>&1 | tee build.log
+          # SukiSU version comes from the main commit count; SUSFS 2.4.0 and
+          # KPM (3.10+) are built in and enabled via CONFIG_KSU_SUSFS / CONFIG_KPM.
+          make O=out ARCH=arm64 LLVM=1 LLVM_IAS=1 KSU_BUILD_REF=builtin -j"$(nproc)" Image.gz dtbs 2>&1 | tee build.log
 
           # tee masks make's exit status
           [ "${PIPESTATUS[0]}" -eq 0 ] || { echo "ERROR: kernel build failed"; exit 1; }
 
-          echo "--- KernelSU-Nova / SUSFS ---"
+          echo "--- SukiSU / SUSFS ---"
           grep -iE 'sukisu|kernelsu|susfs|kpm|nomount' build.log | head -30 || true
 
-          ksu_ver=$(sed -n 's/.*-- SukiSU-Nova version: \([0-9]*\).*/\1/p' build.log | head -n1)
-          echo "SukiSU-Nova version: ${ksu_ver:-missing}"
+          ksu_ver=$(sed -n 's/.*-- SukiSU version: \([0-9]*\).*/\1/p' build.log | head -n1)
+          echo "SukiSU version: ${ksu_ver:-missing}"
           [ -n "$ksu_ver" ] && [ "$ksu_ver" -ge 32513 ] \
-            || { echo "ERROR: SukiSU-Nova version missing or < 32513"; exit 1; }
+            || { echo "ERROR: SukiSU version missing or < 32513"; exit 1; }
           grep -q 'com.sukisu.nova' build.log \
             || { echo "ERROR: com.sukisu.nova not found in build.log"; exit 1; }
+          grep -q -- '-- KPM is enabled' build.log \
+            || { echo "ERROR: -- KPM is enabled not found in build.log"; exit 1; }
           grep -q 'SUSFS_VERSION: v2.4.0' build.log \
             || { echo "ERROR: SUSFS_VERSION: v2.4.0 not found in build.log"; exit 1; }
 
-          for sym in CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_INLINE_HOOK \
+          for sym in CONFIG_KSU CONFIG_KPM CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_INLINE_HOOK \
                      CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER; do
             grep -qx "$sym=y" out/.config \
               || { echo "ERROR: $sym not enabled"; exit 1; }
           done
-          if grep -qx 'CONFIG_KPM=y' out/.config; then
-            echo "ERROR: CONFIG_KPM unexpectedly enabled on 5.4"
-            exit 1
-          fi
 
           grep -qE '_kernelsu_init6$' out/System.map \
             || { echo "ERROR: kernelsu initcall absent from System.map"; exit 1; }
-          for sym in susfs_init susfs_set_sus_path_uid_filter \
+          for sym in sukisu_kpm_bridge sukisu_super_find_struct \
+                     sukisu_super_access sukisu_super_container_of \
+                     susfs_init susfs_set_sus_path_uid_filter \
                      susfs_security_context_to_sid_force initialize_fake_status; do
             grep -q " $sym$" out/System.map \
               || { echo "ERROR: $sym absent from System.map"; exit 1; }
           done
-          echo "SukiSU-Nova, SUSFS v2.4.0 and core symbols confirmed in Image.gz"
+          echo "SukiSU (with KPM), SUSFS v2.4.0 and core symbols confirmed in Image.gz"
 
       - name: Verify ipset is built in
         run: |
