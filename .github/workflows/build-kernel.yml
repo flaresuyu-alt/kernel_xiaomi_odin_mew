@@ -50,6 +50,14 @@ jobs:
           test -f fs/susfs.c && grep -q 'SUSFS_VERSION "v2.4.0"' include/linux/susfs.h && echo "SUSFS 2.4.0 present"
           grep -q 'CMD_SUSFS_SET_SUS_PATH_UID_FILTER' include/linux/susfs_def.h && echo "SUSFS UID filter IOCTL present"
 
+      - name: Patch SukiSU for 5.4 strict CFI
+        run: |
+          set -e
+          git -C KernelSU apply --verbose ../patches/sukisu-5.4/0001-selinux-rules-add-nocfi-for-kallsyms-policy-calls.patch
+          grep -q 'static __nocfi int ksu_policy_read_live' KernelSU/kernel/selinux/rules.c
+          grep -q 'static __nocfi int ksu_policy_publish' KernelSU/kernel/selinux/rules.c
+          echo "SukiSU 5.4 strict CFI __nocfi patch verified"
+
       - name: Unshallow SukiSU submodule
         run: |
           set -e
@@ -111,7 +119,7 @@ jobs:
           grep -q 'SUSFS_VERSION: v2.4.0' build.log \
             || { echo "ERROR: SUSFS_VERSION: v2.4.0 not found in build.log"; exit 1; }
 
-          for sym in CONFIG_KSU CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_INLINE_HOOK \
+          for sym in CONFIG_KSU CONFIG_KPM CONFIG_KSU_SUSFS CONFIG_KSU_SUSFS_INLINE_HOOK \
                      CONFIG_KSU_SUSFS_PRIORITY_UID_FILTER; do
             grep -qx "$sym=y" out/.config \
               || { echo "ERROR: $sym not enabled"; exit 1; }
