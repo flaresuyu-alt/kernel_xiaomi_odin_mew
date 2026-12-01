@@ -1,6 +1,6 @@
 # kernel_xiaomi_odin_mew
 
-小米 MIX 4（`odin` / SM8350）的 LineageOS 24.0（Android 15）自用内核，基于 [Inkypen79/kernel_xiaomi_odin](https://github.com/Inkypen79/kernel_xiaomi_odin)（Linux 5.4.302）构建。
+小米 MIX 4（`odin` / SM8350）的自用内核，基于 [Inkypen79/kernel_xiaomi_odin](https://github.com/Inkypen79/kernel_xiaomi_odin)（Linux 5.4.302）构建。
 
 > **纯个人自用，刷机风险自负，不提供任何担保或维护支持。**
 
