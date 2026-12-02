@@ -1002,7 +1002,7 @@ static ssize_t susfs_sel_write_access(struct file *file, char *buf, size_t size)
 			  "%x %x %x %x %u %x",
 			  avd.allowed, 0xffffffff,
 			  avd.auditallow, avd.auditdeny,
-			  avd.seqno, avd.flags);
+			  avd.seqno ? 1U : 0U, avd.flags);
 out:
 	kfree(tcon);
 	kfree(scon);
