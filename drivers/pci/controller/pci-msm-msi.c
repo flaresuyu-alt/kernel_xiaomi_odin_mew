@@ -13,6 +13,7 @@
 #include <linux/of_pci.h>
 #include <linux/pci.h>
 #include <linux/platform_device.h>
+#include <linux/wakeup_reason.h>
 
 #define PCIE_MSI_CTRL_BASE (0x820)
 #define PCIE_MSI_CTRL_ADDR_OFFS (PCIE_MSI_CTRL_BASE)
@@ -103,8 +104,11 @@ static void msm_msi_snps_handler(struct irq_desc *desc)
 	writel_relaxed(status, msi_grp->int_status_reg);
 
 	for (i = 0; status; i++, status >>= 1)
-		if (status & 0x1)
+		if (status & 0x1) {
+			log_threaded_irq_wakeup_reason(msi_grp->irqs[i].virq,
+						       irq_desc_get_irq(desc));
 			generic_handle_irq(msi_grp->irqs[i].virq);
+		}
 
 	chained_irq_exit(chip, desc);
 }
@@ -120,6 +124,7 @@ static void msm_msi_qgic_handler(struct irq_desc *desc)
 	msi = irq_desc_get_handler_data(desc);
 	virq = irq_find_mapping(msi->inner_domain, irq_desc_get_irq(desc));
 
+	log_threaded_irq_wakeup_reason(virq, irq_desc_get_irq(desc));
 	generic_handle_irq(virq);
 
 	chained_irq_exit(chip, desc);

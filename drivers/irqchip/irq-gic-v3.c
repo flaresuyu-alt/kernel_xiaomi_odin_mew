@@ -596,9 +596,6 @@ static void gic_show_resume_irq(struct gic_chip_data *gic)
 	u32 pending[32];
 	void __iomem *base = gic_data.dist_base;
 
-	if (!msm_show_resume_irq_mask)
-		return;
-
 	for (i = 0; i * 32 < GIC_LINE_NR; i++) {
 		enabled = readl_relaxed(base + GICD_ICENABLER + i * 4);
 		pending[i] = readl_relaxed(base + GICD_ISPENDR + i * 4);
@@ -609,21 +606,27 @@ static void gic_show_resume_irq(struct gic_chip_data *gic)
 	     i < GIC_LINE_NR;
 	     i = find_next_bit((unsigned long *)pending, GIC_LINE_NR, i + 1)) {
 		unsigned int irq = irq_find_mapping(gic->domain, i);
-		struct irq_desc *desc = irq_to_desc(irq);
-		const char *name = "null";
 
 		if (i < 32)
 			continue;
 
-		if (desc == NULL)
-			name = "stray irq";
-		else if (desc->action && desc->action->name)
-			name = desc->action->name;
-		else if (desc->irq_data.chip && desc->irq_data.chip->name)
-			name = desc->irq_data.chip->name;
+		if (irq)
+			log_irq_wakeup_reason(irq);
 
-		pr_warn("%s: irq:%d hwirq:%u triggered %s\n",
-			 __func__, irq, i, name);
+		if (msm_show_resume_irq_mask) {
+			struct irq_desc *desc = irq_to_desc(irq);
+			const char *name = "null";
+
+			if (desc == NULL)
+				name = "stray irq";
+			else if (desc->action && desc->action->name)
+				name = desc->action->name;
+			else if (desc->irq_data.chip && desc->irq_data.chip->name)
+				name = desc->irq_data.chip->name;
+
+			pr_warn("%s: irq:%d hwirq:%u triggered %s\n",
+				 __func__, irq, i, name);
+		}
 	}
 }
 
