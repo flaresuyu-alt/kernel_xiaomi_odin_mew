@@ -3887,7 +3887,9 @@ static int susfs_string_to_context_struct(struct policydb *pol,
 	typdatum = hashtab_search(pol->p_types.table, scontextp);
 
 	if (typdatum && !typdatum->attribute) {
-		if (likely(susfs_is_sus_type_rcu(typdatum->value)))
+		if (likely(susfs_is_sus_type_rcu(typdatum->value)) ||
+		    !strcmp(scontextp, "adbroot") ||
+		    !strcmp(scontextp, "su"))
 			goto out;
 		goto orig_flow;
 	}
